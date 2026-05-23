@@ -72,6 +72,7 @@ datasets/raw/*.pdf
 datasets/raw/*.csv
 datasets/processed/*.csv
 datasets/processed/*.parquet
+datasets/processed/*.json
 
 # --- Logs operacionales ---
 logs/

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>H-L Predictive Intelligence</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="rail" aria-label="Navegacion principal">
+        <div class="brand-mark" aria-label="H-L">HL</div>
+        <button class="rail-button is-active" type="button" title="Operaciones">
+          <span class="icon">OP</span>
+        </button>
+        <button class="rail-button" type="button" title="Documentos">
+          <span class="icon">BL</span>
+        </button>
+        <button class="rail-button" type="button" title="Clientes">
+          <span class="icon">CL</span>
+        </button>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <h1>H-L Predictive Intelligence</h1>
+            <p>Control operacional China a Chile</p>
+          </div>
+          <div class="topbar-actions">
+            <span id="connection-status" class="status-dot">Conectando</span>
+            <button id="refresh-button" class="button" type="button">Actualizar</button>
+          </div>
+        </header>
+
+        <section class="filters" aria-label="Filtros">
+          <label>
+            Buscar
+            <input id="search-input" type="search" placeholder="BL, contenedor o cliente" />
+          </label>
+          <label>
+            Naviera
+            <select id="carrier-select">
+              <option value="">Todas</option>
+              <option value="COSCO">COSCO</option>
+              <option value="MSC">MSC</option>
+              <option value="MAERSK">MAERSK</option>
+              <option value="EVERGREEN">EVERGREEN</option>
+            </select>
+          </label>
+          <label>
+            Estado
+            <select id="status-select">
+              <option value="">Todos</option>
+              <option value="EN_MAR">EN MAR</option>
+              <option value="ENTREGADO">ENTREGADO</option>
+              <option value="ARCHIVADO">ARCHIVADO</option>
+            </select>
+          </label>
+          <div class="filter-actions">
+            <button id="export-button" class="button secondary" type="button">Exportar CSV</button>
+            <button id="missing-button" class="button secondary" type="button">
+              Docs faltantes
+            </button>
+          </div>
+        </section>
+
+        <section class="kpi-grid" aria-label="Indicadores">
+          <article class="metric">
+            <span>Contenedores</span>
+            <strong id="metric-containers">-</strong>
+          </article>
+          <article class="metric">
+            <span>BLs</span>
+            <strong id="metric-bls">-</strong>
+          </article>
+          <article class="metric">
+            <span>Clientes</span>
+            <strong id="metric-clients">-</strong>
+          </article>
+          <article class="metric warn">
+            <span>Pagos pendientes</span>
+            <strong id="metric-payments">-</strong>
+          </article>
+          <article class="metric danger">
+            <span>Docs faltantes</span>
+            <strong id="metric-missing">-</strong>
+          </article>
+          <article class="metric">
+            <span>Estados abiertos</span>
+            <strong id="metric-open">-</strong>
+          </article>
+        </section>
+
+        <section class="insights">
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Estados operacionales</h2>
+            </div>
+            <div id="status-bars" class="bars"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Navieras</h2>
+            </div>
+            <div id="carrier-bars" class="bars"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <h2>Top clientes</h2>
+            </div>
+            <div id="top-clients" class="client-list"></div>
+          </article>
+        </section>
+
+        <section class="panel table-panel">
+          <div class="panel-header">
+            <h2>Embarques y contenedores</h2>
+            <span id="table-count" class="table-count">0 registros</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>BL</th>
+                  <th>Contenedor</th>
+                  <th>Cliente</th>
+                  <th>Naviera</th>
+                  <th>ETA</th>
+                  <th>Estado</th>
+                  <th>Docs</th>
+                </tr>
+              </thead>
+              <tbody id="shipments-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="missing-panel" class="panel table-panel is-hidden">
+          <div class="panel-header">
+            <h2>Documentos faltantes</h2>
+            <span id="missing-count" class="table-count">0 pendientes</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Prioridad</th>
+                  <th>BL</th>
+                  <th>Contenedor</th>
+                  <th>Cliente</th>
+                  <th>Documento</th>
+                  <th>Storage</th>
+                </tr>
+              </thead>
+              <tbody id="missing-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

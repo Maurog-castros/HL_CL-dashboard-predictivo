@@ -9,7 +9,7 @@ para desarrollo local.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -63,6 +63,7 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:8080",
         "http://localhost:8888",
+        "http://localhost:5175",
     ]
 
     @field_validator("CORS_ORIGINS", mode="before")
@@ -79,10 +80,20 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "hl_predictive"
     POSTGRES_USER: str = "hl_user"
     POSTGRES_PASSWORD: str = "hl_dev_password"
+    DATABASE_URL_OVERRIDE: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("DATABASE_URL", "DATABASE_URL_OVERRIDE"),
+    )
+    DATABASE_SYNC_URL_OVERRIDE: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("DATABASE_SYNC_URL", "DATABASE_SYNC_URL_OVERRIDE"),
+    )
 
     @property
     def DATABASE_URL(self) -> str:  # noqa: N802
         """URL async para SQLAlchemy (asyncpg)."""
+        if self.DATABASE_URL_OVERRIDE:
+            return self.DATABASE_URL_OVERRIDE
         return (
             f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
@@ -91,6 +102,8 @@ class Settings(BaseSettings):
     @property
     def DATABASE_SYNC_URL(self) -> str:  # noqa: N802
         """URL síncrona para scripts y migraciones."""
+        if self.DATABASE_SYNC_URL_OVERRIDE:
+            return self.DATABASE_SYNC_URL_OVERRIDE
         return (
             f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"

@@ -6,7 +6,7 @@ Agrega todos los endpoints bajo el prefijo /api/v1/
 
 from fastapi import APIRouter
 
-from backend.app.api.v1.endpoints import documents, health, predictions
+from backend.app.api.v1.endpoints import documents, health, predictions, shipments
 
 api_router = APIRouter()
 
@@ -29,4 +29,11 @@ api_router.include_router(
     predictions.router,
     prefix="/predictions",
     tags=["Predictions"],
+)
+
+# ─── Endpoints de dashboard operacional ─────────────────────
+api_router.include_router(
+    shipments.router,
+    prefix="/shipments",
+    tags=["Shipments"],
 )

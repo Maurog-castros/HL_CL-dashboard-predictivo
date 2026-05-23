@@ -12,6 +12,8 @@ python-multipart==0.0.12  # Para file uploads
 sqlalchemy[asyncio]==2.0.36
 asyncpg==0.30.0           # Driver async PostgreSQL
 psycopg2-binary==2.9.10   # Driver sync (scripts, bootstrap)
+PyMySQL==1.1.1            # Driver MySQL legacy HL
+pg8000==1.31.2            # Driver PostgreSQL puro Python para jobs Docker/Windows
 alembic==1.14.0           # Preparado para migraciones futuras
 
 # --- Validación y Configuración ---
