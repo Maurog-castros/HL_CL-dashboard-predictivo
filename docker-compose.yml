@@ -194,7 +194,8 @@ services:
       minio:
         condition: service_started
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       REDIS_HOST: redis
@@ -228,7 +229,8 @@ services:
       postgres:
         condition: service_healthy
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       REDIS_HOST: redis

@@ -9,7 +9,7 @@ para desarrollo local.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AnyHttpUrl, Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +35,18 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
     DEBUG: bool = True
 
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def parse_debug(cls, value: bool | str) -> bool:
+        """Tolera valores comunes de entorno como release/debug."""
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"release", "prod", "production", "false", "0", "no"}:
+                return False
+            if normalized in {"debug", "dev", "development", "true", "1", "yes"}:
+                return True
+        return value
+
     # ─── API ─────────────────────────────────────────────────
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
@@ -53,6 +65,14 @@ class Settings(BaseSettings):
         "http://localhost:8888",
     ]
 
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
+        """Permite configurar CORS como CSV en .env o como lista JSON."""
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
     # ─── PostgreSQL ───────────────────────────────────────────
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
@@ -61,7 +81,7 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = "hl_dev_password"
 
     @property
-    def DATABASE_URL(self) -> str:
+    def DATABASE_URL(self) -> str:  # noqa: N802
         """URL async para SQLAlchemy (asyncpg)."""
         return (
             f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
@@ -69,7 +89,7 @@ class Settings(BaseSettings):
         )
 
     @property
-    def DATABASE_SYNC_URL(self) -> str:
+    def DATABASE_SYNC_URL(self) -> str:  # noqa: N802
         """URL síncrona para scripts y migraciones."""
         return (
             f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
@@ -82,7 +102,7 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: str = ""
 
     @property
-    def REDIS_URL(self) -> str:
+    def REDIS_URL(self) -> str:  # noqa: N802
         if self.REDIS_PASSWORD:
             return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/0"
         return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
