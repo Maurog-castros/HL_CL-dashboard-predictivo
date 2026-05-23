@@ -1,0 +1,43 @@
+# =============================================================================
+# H-L Predictive Intelligence — Dockerfile JupyterLab
+# Para exploración de datos, ML experimental y análisis
+# =============================================================================
+
+FROM jupyter/scipy-notebook:python-3.12
+
+# Metadatos
+LABEL maintainer="HL Operations Team"
+LABEL project="hl-predictive-intelligence"
+LABEL component="jupyter"
+
+# Usuario root temporal para instalar dependencias del sistema
+USER root
+
+# Dependencias del sistema para OCR y PDF
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr \
+    tesseract-ocr-spa \
+    tesseract-ocr-eng \
+    poppler-utils \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Volver al usuario jovyan (default de Jupyter)
+USER ${NB_UID}
+
+# Copiar requirements e instalar
+COPY --chown=${NB_UID}:${NB_GID} requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && \
+    pip install --no-cache-dir \
+        jupyterlab-git \
+        nbformat \
+        plotly \
+        seaborn \
+        matplotlib
+
+# Directorio de trabajo para notebooks
+WORKDIR /home/jovyan/work
+
+EXPOSE 8888
+
+CMD ["start-notebook.sh", "--NotebookApp.token=${JUPYTER_TOKEN}", "--NotebookApp.ip=0.0.0.0"]

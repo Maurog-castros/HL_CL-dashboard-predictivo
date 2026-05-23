@@ -1,0 +1,283 @@
+# =============================================================================
+# H-L Predictive Intelligence — Docker Compose
+# Stack completo para ambiente local/LAN
+# =============================================================================
+# Uso:
+#   docker compose up -d              → Stack completo
+#   docker compose --profile ollama up -d → Con LLM local
+#   docker compose down               → Bajar stack (preserva volúmenes)
+#   docker compose down -v            → Bajar y eliminar volúmenes
+# =============================================================================
+
+name: hl-predictive
+
+# ─────────────────────────────────────────────────────────────
+# REDES
+# ─────────────────────────────────────────────────────────────
+networks:
+  hl-backend:
+    driver: bridge
+    name: hl-backend
+  hl-monitoring:
+    driver: bridge
+    name: hl-monitoring
+
+# ─────────────────────────────────────────────────────────────
+# VOLÚMENES PERSISTENTES
+# ─────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    name: hl_postgres_data
+  redis_data:
+    name: hl_redis_data
+  minio_data:
+    name: hl_minio_data
+  mlflow_data:
+    name: hl_mlflow_data
+  jupyter_data:
+    name: hl_jupyter_data
+  ollama_data:
+    name: hl_ollama_data
+
+# ─────────────────────────────────────────────────────────────
+# SERVICIOS
+# ─────────────────────────────────────────────────────────────
+services:
+
+  # ───────────────────────────────────────────────────────────
+  # PostgreSQL 16 — Base de datos principal
+  # ───────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: hl_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hl_predictive}
+      POSTGRES_USER: ${POSTGRES_USER:-hl_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hl_dev_password}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Schema inicial aplicado automáticamente al crear la DB
+      - ./scripts/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - hl-backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hl_user} -d ${POSTGRES_DB:-hl_predictive}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────────
+  # Redis — Cache y cola de tareas
+  # ───────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: hl_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - hl-backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ───────────────────────────────────────────────────────────
+  # MinIO — Object Storage (S3-compatible)
+  # Almacena PDFs crudos, datasets, modelos exportados
+  # ───────────────────────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: hl_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-hl_minio_admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-hl_minio_password}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"   # API S3
+      - "9001:9001"   # Console web
+    networks:
+      - hl-backend
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────────
+  # MinIO Init — Crea buckets iniciales
+  # Se ejecuta una vez y sale
+  # ───────────────────────────────────────────────────────────
+  minio-init:
+    image: minio/mc:latest
+    container_name: hl_minio_init
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+      - hl-backend
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set hl http://minio:9000 ${MINIO_ACCESS_KEY:-hl_minio_admin} ${MINIO_SECRET_KEY:-hl_minio_password};
+      mc mb --ignore-existing hl/${MINIO_BUCKET_DOCUMENTS:-hl-documents};
+      mc mb --ignore-existing hl/${MINIO_BUCKET_DATASETS:-hl-datasets};
+      mc mb --ignore-existing hl/${MINIO_BUCKET_MODELS:-hl-models};
+      echo '✅ Buckets MinIO creados';
+      exit 0;
+      "
+
+  # ───────────────────────────────────────────────────────────
+  # MLflow — ML Tracking Server
+  # Usa MinIO como artifact store y PostgreSQL como backend
+  # ───────────────────────────────────────────────────────────
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.18.0
+    container_name: hl_mlflow
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY:-hl_minio_admin}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY:-hl_minio_password}
+    command: >
+      mlflow server
+      --backend-store-uri postgresql://${POSTGRES_USER:-hl_user}:${POSTGRES_PASSWORD:-hl_dev_password}@postgres:5432/${POSTGRES_DB:-hl_predictive}
+      --artifacts-destination s3://${MINIO_BUCKET_MODELS:-hl-models}
+      --host 0.0.0.0
+      --port 5000
+    volumes:
+      - mlflow_data:/mlflow
+    ports:
+      - "5000:5000"
+    networks:
+      - hl-backend
+      - hl-monitoring
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ───────────────────────────────────────────────────────────
+  # FastAPI — Backend principal
+  # ───────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.api
+      target: production
+    container_name: hl_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      MINIO_ENDPOINT: minio:9000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./backend:/app/backend:ro
+      - ./extraction:/app/extraction:ro
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    networks:
+      - hl-backend
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────────
+  # JupyterLab — Exploración y experimentación
+  # ───────────────────────────────────────────────────────────
+  jupyter:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.jupyter
+    container_name: hl_jupyter
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      MINIO_ENDPOINT: minio:9000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      JUPYTER_ENABLE_LAB: "yes"
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-hl_jupyter_dev}
+    volumes:
+      - jupyter_data:/home/jovyan/work
+      - ./datasets:/home/jovyan/datasets
+      - ./ml:/home/jovyan/ml
+      - ./extraction:/home/jovyan/extraction
+    ports:
+      - "8888:8888"
+    networks:
+      - hl-backend
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/api"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ───────────────────────────────────────────────────────────
+  # Ollama — LLM local (perfil opcional, solo bajo demanda)
+  # Activar con: docker compose --profile ollama up -d
+  # ───────────────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hl_ollama
+    restart: unless-stopped
+    profiles:
+      - ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - hl-backend
+    # Para GPU NVIDIA: descomentar
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

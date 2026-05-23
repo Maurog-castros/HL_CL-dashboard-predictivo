@@ -1,0 +1,123 @@
+# =============================================================================
+# H-L Predictive Intelligence — pyproject.toml
+# Configuración centralizada de herramientas Python
+# =============================================================================
+
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "hl-predictive-intelligence"
+version = "0.1.0"
+description = "Plataforma predictiva para análisis de importaciones/exportaciones"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+authors = [
+    { name = "HL Operations Team" }
+]
+keywords = ["logistics", "predictive", "ocr", "ml", "fastapi"]
+
+# =============================================================================
+# RUFF - Linter y Formatter
+# =============================================================================
+[tool.ruff]
+# Versión target Python
+target-version = "py312"
+line-length = 100
+
+# Directorios a ignorar
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    "*.egg-info",
+    "build",
+    "dist",
+    "mlruns",
+    "htmlcov",
+]
+
+[tool.ruff.lint]
+# Reglas activas:
+# E, W = pycodestyle errors/warnings
+# F = pyflakes
+# I = isort
+# N = pep8-naming
+# UP = pyupgrade
+# B = flake8-bugbear
+# C4 = flake8-comprehensions
+# SIM = flake8-simplify
+select = ["E", "W", "F", "I", "N", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # Line too long (manejado por formatter)
+    "B008",   # Do not perform function calls in default args (patrón FastAPI)
+    "N818",   # Exception names should end in Error
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend", "extraction", "ml"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+# =============================================================================
+# PYTEST
+# =============================================================================
+[tool.pytest.ini_options]
+testpaths = ["tests", "backend/tests", "extraction/tests"]
+asyncio_mode = "auto"
+addopts = [
+    "-v",
+    "--tb=short",
+    "--strict-markers",
+]
+markers = [
+    "integration: Tests de integración (requieren servicios activos)",
+    "unit: Tests unitarios puros",
+    "slow: Tests lentos (ML, OCR)",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+]
+
+# =============================================================================
+# MYPY - Type Checking
+# =============================================================================
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+exclude = [
+    "mlruns/",
+    ".venv/",
+    "build/",
+]
+
+# =============================================================================
+# COVERAGE
+# =============================================================================
+[tool.coverage.run]
+source = ["backend", "extraction", "ml"]
+omit = [
+    "*/tests/*",
+    "*/migrations/*",
+    "*/__init__.py",
+    "*/conftest.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 60  # Mínimo 60% cobertura en CI
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

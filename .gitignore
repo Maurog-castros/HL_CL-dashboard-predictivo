@@ -1,0 +1,130 @@
+# =============================================================================
+# H-L Predictive Intelligence — .gitignore
+# =============================================================================
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+*.log
+local_settings.py
+pip-log.txt
+pip-delete-this-directory.txt
+
+# --- Virtual Environments ---
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+.virtualenv/
+
+# --- Environment Variables (NUNCA subir secretos) ---
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+*.env
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Docker ---
+.dockerignore
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# --- MLflow ---
+mlruns/
+mlartifacts/
+mlflow.db
+
+# --- MinIO / S3 ---
+.minio/
+
+# --- Datasets locales (usar DVC o MinIO para versionar) ---
+datasets/raw/*.pdf
+datasets/raw/*.csv
+datasets/processed/*.csv
+datasets/processed/*.parquet
+
+# --- Logs operacionales ---
+logs/
+*.log
+log/
+
+# --- Modelos ML entrenados (versionar en MLflow) ---
+ml/models/*.pkl
+ml/models/*.joblib
+ml/models/*.h5
+ml/models/*.onnx
+ml/models/*.pt
+ml/models/*.bin
+
+# --- Terraform / IaC state ---
+infrastructure/aws/*.tfstate
+infrastructure/aws/*.tfstate.backup
+infrastructure/aws/.terraform/
+infrastructure/aws/.terraform.lock.hcl
+
+# --- AWS Credentials ---
+.aws/
+credentials
+
+# --- Temp / Build ---
+tmp/
+temp/
+.tmp/
+*.tmp
+
+# --- Test artifacts ---
+test-results/
+test-reports/
+junit.xml
+
+# --- Node (para dashboards futuros) ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- Certificates ---
+*.pem
+*.key
+*.crt
+*.p12
+
+# --- OS ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini

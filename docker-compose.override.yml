@@ -1,0 +1,32 @@
+# =============================================================================
+# H-L Predictive Intelligence — Docker Compose Override
+# Override para desarrollo local (hot-reload, debug, mounts)
+# Uso: docker compose -f docker-compose.yml -f docker-compose.override.yml up
+# =============================================================================
+
+name: hl-predictive
+
+services:
+  # En desarrollo: API con hot-reload y código montado como volumen
+  api:
+    build:
+      target: development  # Usar stage de desarrollo (con devtools)
+    volumes:
+      - ./backend:/app/backend   # Hot-reload
+      - ./extraction:/app/extraction
+    environment:
+      DEBUG: "true"
+      LOG_LEVEL: DEBUG
+      LOG_FORMAT: console  # Logs legibles en terminal (no JSON)
+    command: uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload --log-level debug
+
+  # En desarrollo: PostgreSQL expone puerto local para herramientas externas
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: hl_dev_password  # Password simple para dev
+
+  # En desarrollo: MinIO con credenciales simples
+  minio:
+    environment:
+      MINIO_ROOT_USER: hl_minio_admin
+      MINIO_ROOT_PASSWORD: hl_minio_password

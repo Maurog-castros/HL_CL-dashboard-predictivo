@@ -1,0 +1,96 @@
+# =============================================================================
+# H-L Predictive Intelligence — Dockerfile API (FastAPI)
+# Multi-stage: base → development → production
+# =============================================================================
+
+# ─────────────────────────────────────────────────────────────
+# STAGE 1: Base — dependencias comunes
+# ─────────────────────────────────────────────────────────────
+FROM python:3.12-slim AS base
+
+# Metadatos
+LABEL maintainer="HL Operations Team"
+LABEL project="hl-predictive-intelligence"
+LABEL component="api"
+
+# Variables de entorno del sistema
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=100
+
+# Dependencias del sistema (mínimas)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    libpq-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Directorio de trabajo
+WORKDIR /app
+
+# Copiar requirements primero (caching de capas)
+COPY requirements.txt ./
+
+# Instalar dependencias Python (sin extras de dev por ahora)
+RUN pip install --upgrade pip && \
+    pip install -r requirements.txt
+
+# ─────────────────────────────────────────────────────────────
+# STAGE 2: Development — agrega herramientas de desarrollo
+# ─────────────────────────────────────────────────────────────
+FROM base AS development
+
+# Instalar herramientas de desarrollo adicionales
+RUN pip install \
+    watchfiles \
+    ipython \
+    rich
+
+# Crear usuario no-root para desarrollo
+RUN useradd -m -u 1000 hldev
+USER hldev
+
+# Copiar código fuente (en dev se usa mount, esto es fallback)
+COPY --chown=hldev:hldev . .
+
+# Comando por defecto: hot-reload
+CMD ["uvicorn", "backend.app.main:app", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
+     "--reload", \
+     "--log-level", "debug"]
+
+# ─────────────────────────────────────────────────────────────
+# STAGE 3: Production — imagen optimizada y segura
+# ─────────────────────────────────────────────────────────────
+FROM base AS production
+
+# Crear usuario no-root para producción
+RUN useradd -m -u 1000 hlapp && \
+    mkdir -p /app/logs /app/staging /app/output && \
+    chown -R hlapp:hlapp /app
+
+USER hlapp
+
+# Copiar solo los módulos necesarios
+COPY --chown=hlapp:hlapp backend/ ./backend/
+COPY --chown=hlapp:hlapp extraction/ ./extraction/
+COPY --chown=hlapp:hlapp ingestion/ ./ingestion/
+
+# Healthcheck integrado en imagen
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Puerto expuesto
+EXPOSE 8000
+
+# Comando de producción: múltiples workers
+CMD ["uvicorn", "backend.app.main:app", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
+     "--workers", "2", \
+     "--log-level", "info", \
+     "--access-log"]
